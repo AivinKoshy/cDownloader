@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>cDownloader</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-0: #0b0d10;
+      --bg-1: #101318;
+      --bg-2: #161a21;
+      --bg-3: #1c212b;
+      --bg-row-hover: #171c24;
+      --bg-row-selected: #192436;
+
+      --line: #212733;
+      --line-strong: #2e3646;
+
+      --fg-0: #e6ebf2;
+      --fg-1: #9aa4b4;
+      --fg-2: #626d7f;
+
+      --accent: #3b82f6;
+      --accent-dim: #1d4ed8;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --err: #ef4444;
+
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, ui-monospace, monospace;
+      --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+      accent-color: var(--accent);
+      scrollbar-color: #2c3442 #0b0d10;
+      scrollbar-width: thin;
+    }
+
+    @supports not (scrollbar-color: auto) {
+      .scroll { scrollbar-width: auto; }
+      .scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+      .scroll::-webkit-scrollbar-track { background: var(--bg-0); }
+      .scroll::-webkit-scrollbar-thumb { background: #2c3442; border-radius: 4px; }
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg-0);
+      color: var(--fg-0);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .frame {
+      display: grid;
+      grid-template-rows: 40px 1fr 176px 26px;
+      grid-template-columns: 188px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      grid-column: 1 / -1;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 8px;
+    }
+
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .app-id {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 8px 0 4px;
+      margin-right: 4px;
+      border-right: 1px solid var(--line);
+      font-weight: 600;
+      font-size: 12.5px;
+      letter-spacing: 0.01em;
+    }
+
+    .app-id svg { color: var(--accent); }
+
+    .btn {
+      font: inherit;
+      font-size: 12px;
+      color: var(--fg-1);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 4px 9px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: var(--bg-2);
+      color: var(--fg-0);
+      border-color: var(--line);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .btn.primary:hover {
+      background: #2563eb;
+      border-color: transparent;
+    }
+
+    .sep {
+      width: 1px;
+      height: 16px;
+      background: var(--line);
+      margin: 0 3px;
+    }
+
+    .search {
+      font: inherit;
+      font-size: 12px;
+      background: var(--bg-0);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      color: var(--fg-0);
+      padding: 3px 8px;
+      height: 26px;
+      width: 210px;
+      outline: none;
+    }
+
+    .search:focus { border-color: var(--accent); }
+    .search::placeholder { color: var(--fg-2); }
+
+    /* Sidebar */
+    .sidebar {
+      grid-row: 2 / 4;
+      background: var(--bg-1);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 6px;
+    }
+
+    .side-section { margin-bottom: 14px; }
+
+    .side-title {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--fg-2);
+      padding: 4px 8px;
+    }
+
+    .side-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--fg-1);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .side-btn:hover {
+      background: var(--bg-2);
+      color: var(--fg-0);
+    }
+
+    .side-btn.active {
+      background: var(--bg-3);
+      color: var(--fg-0);
+      font-weight: 500;
+    }
+
+    .side-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--fg-2);
+    }
+
+    .side-btn.active .side-count { color: var(--fg-1); }
+
+    .side-footer {
+      border-top: 1px solid var(--line);
+      padding: 8px 6px 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kv {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--fg-2);
+    }
+
+    .kv span:last-child {
+      font-family: var(--mono);
+      color: var(--fg-1);
+    }
+
+    .mode-select {
+      width: 100%;
+      font: inherit;
+      font-size: 11.5px;
+      background: var(--bg-0);
+      color: var(--fg-1);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 4px 6px;
+      outline: none;
+    }
+
+    /* Main Table / TreeGrid */
+    .workspace {
+      background: var(--bg-0);
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .grid-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .grid-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg-1);
+      border-bottom: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      padding: 6px 10px;
+      text-align: left;
+      font-weight: 500;
+      font-size: 11.5px;
+      color: var(--fg-2);
+      white-space: nowrap;
+    }
+
+    .grid-table thead th:last-child { border-right: none; }
+
+    .grid-table tbody tr {
+      border-bottom: 1px solid #151922;
+      cursor: default;
+    }
+
+    .grid-table tbody tr:hover { background: var(--bg-row-hover); }
+    .grid-table tbody tr.selected { background: var(--bg-row-selected); }
+
+    .grid-table td {
+      padding: 6px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .col-name { width: 38%; }
+    .col-size { width: 11%; font-family: var(--mono); font-size: 11.5px; color: var(--fg-1); }
+    .col-prog { width: 16%; }
+    .col-stat { width: 13%; font-size: 12px; }
+    .col-spd  { width: 10%; font-family: var(--mono); font-size: 11.5px; }
+    .col-eta  { width: 12%; font-family: var(--mono); font-size: 11.5px; color: var(--fg-1); }
+
+    .name-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .twisty {
+      width: 14px;
+      height: 14px;
+      display: inline-grid;
+      place-items: center;
+      color: var(--fg-2);
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 10px;
+    }
+
+    .twisty:hover { color: var(--fg-0); }
+
+    .part-row .name-cell { padding-left: 20px; color: var(--fg-1); }
+
+    .host-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--fg-2);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      padding: 0 4px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bar {
+      flex: 1;
+      height: 4px;
+      background: var(--bg-3);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .bar > i.ok { background: var(--ok); }
+    .bar > i.warn { background: var(--warn); }
+
+    .pct {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--fg-1);
+      width: 40px;
+      text-align: right;
+    }
+
+    .st-dl { color: var(--accent); }
+    .st-ex { color: var(--warn); }
+    .st-ok { color: var(--ok); }
+    .st-q  { color: var(--fg-2); }
+
+    /* LinkGrabber view */
+    .grab-wrap {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .grab-input {
+      width: 100%;
+      height: 130px;
+      background: var(--bg-1);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      color: var(--fg-0);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 10px;
+      resize: vertical;
+      outline: none;
+    }
+
+    .grab-input:focus { border-color: var(--accent); }
+
+    .grab-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chk-row {
+      display: flex;
+      gap: 14px;
+      color: var(--fg-1);
+      font-size: 12px;
+    }
+
+    .chk-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Bottom Inspector Pane */
+    .inspector {
+      background: var(--bg-1);
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .insp-tabs {
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 0 8px;
+      gap: 2px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .insp-tab {
+      font: inherit;
+      font-size: 11.5px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--fg-2);
+      padding: 5px 10px;
+      cursor: pointer;
+      height: 100%;
+    }
+
+    .insp-tab:hover { color: var(--fg-1); }
+
+    .insp-tab.active {
+      color: var(--fg-0);
+      border-bottom-color: var(--accent);
+    }
+
+    .insp-body {
+      padding: 8px 12px;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--fg-1);
+      user-select: text;
+    }
+
+    .insp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+      gap: 8px 18px;
+      font-family: var(--sans);
+    }
+
+    .insp-item label {
+      display: block;
+      font-size: 10.5px;
+      color: var(--fg-2);
+      margin-bottom: 1px;
+    }
+
+    .insp-item div {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--fg-0);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Status Bar */
+    .statusbar {
+      grid-column: 1 / -1;
+      background: var(--bg-1);
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      font-size: 11px;
+      color: var(--fg-2);
+      font-family: var(--mono);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .led {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      margin-right: 5px;
+    }
+
+    /* Native Dialog */
+    dialog {
+      background: var(--bg-1);
+      color: var(--fg-0);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 0;
+      width: min(520px, 92vw);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.65);
+    }
+
+    .dlg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .dlg-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--fg-1);
+      margin-bottom: 4px;
+    }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      font: inherit;
+      font-size: 12px;
+      background: var(--bg-0);
+      color: var(--fg-0);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 6px 8px;
+      outline: none;
+    }
+
+    .field textarea {
+      font-family: var(--mono);
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .dlg-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <!-- Toolbar -->
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <div class="app-id">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 1a.75.75 0 0 1 .75.75v6.69l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 1 1 1.06-1.06l2.22 2.22V1.75A.75.75 0 0 1 8 1ZM2.75 13.5a.75.75 0 0 0 0 1.5h10.5a.75.75 0 0 0 0-1.5H2.75Z"/>
+          </svg>
+          cDownloader
+        </div>
+        <button class="btn primary" id="openAddBtn">+ Add URLs</button>
+        <div class="sep"></div>
+        <button class="btn" id="resumeBtn">Resume</button>
+        <button class="btn" id="pauseBtn">Pause</button>
+        <button class="btn" id="clearDoneBtn">Clear Completed</button>
+      </div>
+      <div class="toolbar-right">
+        <input class="search" type="search" id="searchInput" placeholder="Filter queue..." />
+        <button class="btn" id="openSettingsBtn">Settings</button>
+      </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="sidebar scroll">
+      <div>
+        <div class="side-section">
+          <div class="side-title">Transfers</div>
+          <button class="side-btn active" data-view="queue" data-filter="">
+            <span>All Packages</span><span class="side-count">3</span>
+          </button>
+          <button class="side-btn" data-view="queue" data-filter="active">
+            <span>Downloading</span><span class="side-count">1</span>
+          </button>
+          <button class="side-btn" data-view="queue" data-filter="extracting">
+            <span>Extracting</span><span class="side-count">1</span>
+          </button>
+          <button class="side-btn" data-view="queue" data-filter="done">
+            <span>Completed</span><span class="side-count">1</span>
+          </button>
+        </div>
+
+        <div class="side-section">
+          <div class="side-title">Collector</div>
+          <button class="side-btn" data-view="grabber">
+            <span>LinkGrabber</span><span class="side-count">3</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="side-footer">
+        <div class="kv"><span>Close Behavior</span></div>
+        <select class="mode-select" aria-label="Window close behavior">
+          <option value="tray">Tray + aria2c (~15 MB)</option>
+          <option value="exit">Exit Everything (0 MB)</option>
+        </select>
+        <div class="kv"><span>Connections</span><span>16 / 16</span></div>
+        <div class="kv"><span>Disk (D:\)</span><span>418 GB</span></div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace scroll">
+      <!-- Queue Table -->
+      <div id="view-queue">
+        <table class="grid-table">
+          <thead>
+            <tr>
+              <th class="col-name">Name</th>
+              <th class="col-size">Size</th>
+              <th class="col-prog">Progress</th>
+              <th class="col-stat">Status</th>
+              <th class="col-spd">Speed</th>
+              <th class="col-eta">ETA</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody">
+            <!-- Package 1 -->
+            <tr class="pkg-row selected" data-pkg="p1" data-status="active">
+              <td class="col-name">
+                <div class="name-cell">
+                  <span class="twisty" onclick="togglePkg('p1', this, event)">▾</span>
+                  <span>FitGirl_Game_Repack_v1.4 (24 parts)</span>
+                  <span class="host-tag">fuckingfast</span>
+                </div>
+              </td>
+              <td class="col-size">38.4 / 52.0G</td>
+              <td class="col-prog">
+                <div class="bar-wrap"><div class="bar"><i style="width:73.8%"></i></div><span class="pct">73.8%</span></div>
+              </td>
+              <td class="col-stat st-dl">Downloading</td>
+              <td class="col-spd">48.6 MB/s</td>
+              <td class="col-eta">04m 38s</td>
+            </tr>
+            <tr class="part-row" data-parent="p1" data-status="active">
+              <td class="col-name"><div class="name-cell"><span>fg-01.part01.rar</span></div></td>
+              <td class="col-size">2.00 GB</td>
+              <td class="col-prog"><div class="bar-wrap"><div class="bar"><i class="ok" style="width:100%"></i></div><span class="pct">100%</span></div></td>
+              <td class="col-stat st-ok">Complete</td>
+              <td class="col-spd">—</td>
+              <td class="col-eta">—</td>
+            </tr>
+            <tr class="part-row" data-parent="p1" data-status="active">
+              <td class="col-name"><div class="name-cell"><span>fg-01.part18.rar</span></div></td>
+              <td class="col-size">1.36 / 2.00G</td>
+              <td class="col-prog"><div class="bar-wrap"><div class="bar"><i style="width:68.0%"></i></div><span class="pct">68.0%</span></div></td>
+              <td class="col-stat st-dl">Downloading</td>
+              <td class="col-spd">24.4 MB/s</td>
+              <td class="col-eta">00m 27s</td>
+            </tr>
+            <tr class="part-row" data-parent="p1" data-status="active">
+              <td class="col-name"><div class="name-cell"><span>fg-01.part19.rar</span></div></td>
+              <td class="col-size">0.82 / 2.00G</td>
+              <td class="col-prog"><div class="bar-wrap"><div class="bar"><i style="width:41.0%"></i></div><span class="pct">41.0%</span></div></td>
+              <td class="col-stat st-dl">Downloading</td>
+              <td class="col-spd">24.2 MB/s</td>
+              <td class="col-eta">00m 49s</td>
+            </tr>
+            <tr class="part-row" data-parent="p1" data-status="active">
+              <td class="col-name"><div class="name-cell"><span>fg-01.part20.rar … part24.rar</span></div></td>
+              <td class="col-size">10.0 GB</td>
+              <td class="col-prog"><div class="bar-wrap"><div class="bar"><i style="width:0%"></i></div><span class="pct">0.0%</span></div></td>
+              <td class="col-stat st-q">Queued (5)</td>
+              <td class="col-spd">—</td>
+              <td class="col-eta">—</td>
+            </tr>
+
+            <!-- Package 2 -->
+            <tr class="pkg-row" data-pkg="p2" data-status="extracting">
+              <td class="col-name">
+                <div class="name-cell">
+                  <span class="twisty" onclick="togglePkg('p2', this, event)">▸</span>
+                  <span>Linux_ISO_Toolkit_Pack (4 parts)</span>
+                  <span class="host-tag">7z.exe</span>
+                </div>
+              </td>
+              <td class="col-size">8.40 GB</td>
+              <td class="col-prog">
+                <div class="bar-wrap"><div class="bar"><i class="warn" style="width:64.0%"></i></div><span class="pct">64.0%</span></div>
+              </td>
+              <td class="col-stat st-ex">Extracting</td>
+              <td class="col-spd">185 MB/s</td>
+              <td class="col-eta">00m 16s</td>
+            </tr>
+
+            <!-- Package 3 -->
+            <tr class="pkg-row" data-pkg="p3" data-status="done">
+              <td class="col-name">
+                <div class="name-cell">
+                  <span class="twisty" onclick="togglePkg('p3', this, event)">▸</span>
+                  <span>Blender_4.3.0_Windows_x64.zip</span>
+                  <span class="host-tag">direct</span>
+                </div>
+              </td>
+              <td class="col-size">342 MB</td>
+              <td class="col-prog">
+                <div class="bar-wrap"><div class="bar"><i class="ok" style="width:100%"></i></div><span class="pct">100%</span></div>
+              </td>
+              <td class="col-stat st-ok">Extracted</td>
+              <td class="col-spd">—</td>
+              <td class="col-eta">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- LinkGrabber View -->
+      <div id="view-grabber" class="grab-wrap hidden">
+        <textarea class="grab-input" id="grabUrls" spellcheck="false">https://fuckingfast.co/a8x9k2m1#fg-01.part01.rar
+https://fuckingfast.co/b4p7q1z9#fg-01.part02.rar
+https://fuckingfast.co/c2w5n8v3#fg-01.part03.rar</textarea>
+        <div class="grab-bar">
+          <div class="chk-row">
+            <label><input type="checkbox" checked /> Group into package</label>
+            <label><input type="checkbox" checked /> Auto-extract (7z)</label>
+            <label><input type="checkbox" checked /> Delete archives after extract</label>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" id="resolveBtn">Resolve Hosters</button>
+            <button class="btn primary" id="queueBtn">Queue Package</button>
+          </div>
+        </div>
+        <div id="grabLog" style="font-family:var(--mono); font-size:11.5px; color:var(--fg-1);">
+          [ready] 3 fuckingfast.co links staged. Click "Resolve Hosters" to test extraction of direct CDN URLs.
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Inspector -->
+    <section class="inspector">
+      <div class="insp-tabs">
+        <button class="insp-tab active" data-tab="general">General</button>
+        <button class="insp-tab" data-tab="log">aria2c / 7z Log</button>
+      </div>
+      <div class="insp-body scroll" id="insp-general">
+        <div class="insp-grid">
+          <div class="insp-item"><label>Package</label><div>FitGirl_Game_Repack_v1.4</div></div>
+          <div class="insp-item"><label>Save Path</label><div>D:\Downloads\FitGirl_Game_Repack\</div></div>
+          <div class="insp-item"><label>Resolver</label><div>fuckingfast.co → direct CDN</div></div>
+          <div class="insp-item"><label>Post-Process</label><div>7z.exe x -y → delete .rar parts</div></div>
+          <div class="insp-item"><label>aria2c Flags</label><div>-x 16 -s 16 --file-allocation=falloc</div></div>
+          <div class="insp-item"><label>Session File</label><div>%LOCALAPPDATA%\cDownloader\aria2.session</div></div>
+        </div>
+      </div>
+      <div class="insp-body scroll hidden" id="insp-log">
+        <div>[02:11:04] [aria2] gid=8f3a1c02 complete: fg-01.part17.rar (2.00 GiB @ 49.1 MiB/s)</div>
+        <div>[02:11:05] [resolver] fuckingfast.co/k9m2x1 → CDN 200 OK (fg-01.part19.rar)</div>
+        <div>[02:11:05] [aria2] aria2.addUri queued gid=9b4e2d11 (16 splits)</div>
+        <div>[02:11:42] [7z.exe] Extracting toolkit.7z.001 → D:\Downloads\Linux_ISO_Toolkit\ (64%)</div>
+      </div>
+    </section>
+
+    <!-- Status Bar -->
+    <footer class="statusbar">
+      <div class="status-group">
+        <span><i class="led"></i>aria2c 1.37.0 (127.0.0.1:6800)</span>
+        <span>Daemon: 11.4 MB</span>
+        <span>UI: WebView2 (unloads on close)</span>
+      </div>
+      <div class="status-group">
+        <span>↓ 48.6 MB/s</span>
+        <span>↑ 0.0 KB/s</span>
+        <span>Active: 2 · Queued: 5</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Add URLs Dialog -->
+  <dialog id="addDialog" closedby="any" aria-labelledby="addTitle">
+    <form method="dialog">
+      <div class="dlg-head">
+        <span id="addTitle">Add URLs</span>
+        <button type="submit" class="btn" aria-label="Close">✕</button>
+      </div>
+      <div class="dlg-body">
+        <div class="field">
+          <label for="dlgUrls">Links (one per line)</label>
+          <textarea id="dlgUrls" placeholder="https://fuckingfast.co/...&#10;magnet:?xt=urn:btih:..."></textarea>
+        </div>
+        <div class="field">
+          <label for="dlgDir">Destination</label>
+          <input id="dlgDir" type="text" value="D:\Downloads\" />
+        </div>
+        <div class="chk-row">
+          <label><input type="checkbox" checked /> Group as Package</label>
+          <label><input type="checkbox" checked /> Auto-Unzip (7z)</label>
+        </div>
+      </div>
+      <div class="dlg-foot">
+        <button type="submit" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Resolve & Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings Dialog -->
+  <dialog id="settingsDialog" closedby="any" aria-labelledby="setTitle">
+    <form method="dialog">
+      <div class="dlg-head">
+        <span id="setTitle">Settings</span>
+        <button type="submit" class="btn" aria-label="Close">✕</button>
+      </div>
+      <div class="dlg-body">
+        <div class="field">
+          <label for="setExt">Archive Extractor (Inno64 component)</label>
+          <select id="setExt">
+            <option>Bundled 7z.exe (Recommended)</option>
+            <option>System 7-Zip (C:\Program Files\7-Zip\7z.exe)</option>
+            <option>Windows 11 tar.exe (Fallback)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="setSplit">Max Connections per Server (-x / -s)</label>
+          <input id="setSplit" type="number" value="16" min="1" max="16" />
+        </div>
+        <div class="field">
+          <label for="setPort">aria2c RPC Port</label>
+          <input id="setPort" type="number" value="6800" />
+        </div>
+      </div>
+      <div class="dlg-foot">
+        <button type="submit" class="btn">Close</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    // Light-dismiss fallback for browsers without native closedby support
+    document.querySelectorAll('dialog').forEach((d) => {
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        d.addEventListener('click', (e) => {
+          if (e.target !== d) return;
+          const r = d.getBoundingClientRect();
+          if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) {
+            d.close();
+          }
+        });
+      }
+    });
+
+    document.getElementById('openAddBtn').onclick = () => document.getElementById('addDialog').showModal();
+    document.getElementById('openSettingsBtn').onclick = () => document.getElementById('settingsDialog').showModal();
+
+    // Expand/collapse package rows
+    function togglePkg(pkgId, el, ev) {
+      ev.stopPropagation();
+      const parts = document.querySelectorAll(`tr.part-row[data-parent="${pkgId}"]`);
+      const open = el.textContent === '▾';
+      el.textContent = open ? '▸' : '▾';
+      parts.forEach((tr) => tr.classList.toggle('hidden', open));
+    }
+
+    // Row selection
+    document.querySelectorAll('#queueBody tr').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        document.querySelectorAll('#queueBody tr').forEach((r) => r.classList.remove('selected'));
+        tr.classList.add('selected');
+      });
+    });
+
+    // Sidebar view/filter switching
+    document.querySelectorAll('.side-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.side-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const view = btn.dataset.view;
+        document.getElementById('view-queue').classList.toggle('hidden', view !== 'queue');
+        document.getElementById('view-grabber').classList.toggle('hidden', view !== 'grabber');
+
+        const filter = btn.dataset.filter;
+        document.querySelectorAll('#queueBody tr').forEach((tr) => {
+          tr.classList.toggle('hidden', Boolean(filter && tr.dataset.status !== filter));
+        });
+      });
+    });
+
+    // Search filter
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('#queueBody tr').forEach((tr) => {
+        tr.classList.toggle('hidden', !tr.textContent.toLowerCase().includes(q));
+      });
+    });
+
+    // Inspector tabs
+    document.querySelectorAll('.insp-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.insp-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        const target = tab.dataset.tab;
+        document.getElementById('insp-general').classList.toggle('hidden', target !== 'general');
+        document.getElementById('insp-log').classList.toggle('hidden', target !== 'log');
+      });
+    });
+
+    // LinkGrabber demo action
+    document.getElementById('resolveBtn').addEventListener('click', () => {
+      const n = document.getElementById('grabUrls').value.split('\n').filter((l) => l.trim()).length;
+      document.getElementById('grabLog').textContent =
+        `[ok] ${n} fuckingfast.co links resolved -> direct CDN URLs ready for aria2.addUri`;
+    });
+
+    document.getElementById('queueBtn').addEventListener('click', () => {
+      document.querySelector('.side-btn[data-view="queue"]').click();
+    });
+  </script>
+</body>
+</html>

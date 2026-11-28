@@ -1,0 +1,27 @@
+# Node / Vite
+node_modules/
+dist/
+*.local
+
+# Rust / Cargo
+target/
+**/*.rs.bk
+
+# Tauri / Bundled Binaries & Installer Output
+resources/bin/*.exe
+resources/bin/**/*.exe
+resources/bin/**/*.dll
+installer/Output/
+
+# Local Runtime State & DB
+*.db
+*.db-wal
+*.db-shm
+aria2.session
+daemon.json
+settings.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
